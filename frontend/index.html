@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tile Defect Detector</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: 'Segoe UI', system-ui, -apple-system, Arial, Helvetica, sans-serif;
+            background: linear-gradient(160deg, #060d18 0%, #0a1628 50%, #07111f 100%);
+            color: #e2e8f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 30px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        .header h1 {
+            font-size: 34px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            background: linear-gradient(90deg, #60a5fa, #93c5fd);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+
+        .header p {
+            color: #94a3b8;
+            margin: 0;
+            font-size: 15px;
+        }
+
+        .select-group {
+            margin-bottom: 14px;
+        }
+
+        .select-group label {
+            display: block;
+            color: #94a3b8;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            margin-bottom: 7px;
+        }
+
+        .select-group select {
+            width: 100%;
+            padding: 12px 14px;
+            background: #0f1c2e;
+            border: 1px solid #1e334d;
+            border-radius: 10px;
+            color: #e2e8f0;
+            font-size: 15px;
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%94a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10l-5 5z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            transition: border-color 0.2s;
+        }
+
+        .select-group select:hover,
+        .select-group select:focus {
+            border-color: #3b82f6;
+            outline: none;
+        }
+
+        .card {
+            background: #0d1b2e;
+            border: 1px solid #1e334d;
+            border-radius: 16px;
+            padding: 28px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+        }
+
+        .preview {
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background: #081522;
+            border: 1px dashed #2a4566;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            margin-bottom: 25px;
+            transition: border-color 0.25s;
+            position: relative;
+        }
+
+        .preview:hover {
+            border-color: #3b82f6;
+        }
+
+        .preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: none;
+            border-radius: 8px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .preview canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 2;
+            display: block;
+        }
+
+        .placeholder {
+            color: #64748b;
+            text-align: center;
+        }
+
+        .camera {
+            display: none;
+            width: 100%;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: black;
+            border-radius: 8px;
+        }
+
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+
+        button,
+        .upload-label {
+            padding: 14px;
+            border: 1px solid #1e334d;
+            background: #132740;
+            color: white;
+            cursor: pointer;
+            font-size: 15px;
+            text-align: center;
+            border-radius: 10px;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        button:hover,
+        .upload-label:hover {
+            background: #1a3555;
+            border-color: #3b82f6;
+            transform: translateY(-1px);
+        }
+
+        button:active,
+        .upload-label:active {
+            transform: translateY(0);
+        }
+
+        #imageInput {
+            display: none;
+        }
+
+        .predict-button {
+            width: 100%;
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            border: none;
+            font-size: 17px;
+            font-weight: 600;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(37, 99, 235, 0.25);
+            transition: all 0.2s ease;
+        }
+
+        .predict-button:hover {
+            background: linear-gradient(135deg, #1d4ed8, #1e40af);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35);
+        }
+
+        .result {
+            margin-top: 30px;
+            display: none;
+            animation: fadeIn 0.35s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .result-title {
+            color: #94a3b8;
+            font-size: 12px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        .prediction {
+            font-size: 42px;
+            font-weight: 700;
+            color: #60a5fa;
+            margin-bottom: 10px;
+            letter-spacing: -0.5px;
+        }
+
+        .confidence {
+            font-size: 18px;
+            color: #cbd5e1;
+            margin-bottom: 25px;
+        }
+
+        .probability {
+            margin-top: 12px;
+        }
+
+        .probability-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+
+        .bar {
+            height: 10px;
+            background: #1e293b;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #3b82f6, #60a5fa);
+            border-radius: 5px;
+            transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin-top: 20px;
+            color: #94a3b8;
+        }
+
+        @media (max-width: 650px) {
+            .buttons {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 27px;
+            }
+
+            .card {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <h1>Tile Defect Detector</h1>
+        <p>Capture or upload a tile image for AI-based classification</p>
+    </div>
+
+    <div class="select-group">
+        <label for="model">MODEL</label>
+        <select id="model" onchange="updateMethods()">
+            <option value="efficientnet">EfficientNet-B0</option>
+            <option value="yolo">YOLOv8</option>
+        </select>
+    </div>
+
+    <div class="select-group">
+        <label for="method">METHOD</label>
+        <select id="method">
+            <option value="rgb">Original RGB</option>
+            <option value="grayscale">Grayscale</option>
+            <option value="clahe">CLAHE</option>
+            <option value="edge">Edge Detection</option>
+        </select>
+    </div>
+
+    <div class="card">
+
+        <!-- IMAGE PREVIEW -->
+        <div class="preview">
+            <div class="placeholder" id="placeholder">
+                <div style="font-size:40px;">📷</div>
+                <p>No image selected</p>
+            </div>
+
+            <img id="previewImage" alt="Tile preview" />
+            <canvas id="overlayCanvas"></canvas>
+
+            <div class="camera" id="cameraContainer">
+                <video id="video" autoplay playsinline></video>
+            </div>
+        </div>
+
+        <!-- BUTTONS -->
+        <div class="buttons">
+            <label class="upload-label" for="imageInput">
+                📁 Upload Image
+            </label>
+
+            <button onclick="startCamera()">
+                📷 Camera
+            </button>
+
+            <button onclick="captureImage()">
+                Capture
+            </button>
+        </div>
+
+        <input type="file" id="imageInput" accept="image/*" />
+
+        <!-- PREDICT -->
+        <button class="predict-button" onclick="predictImage()">
+            Analyze Tile
+        </button>
+
+        <div class="loading" id="loading">
+            Analyzing image...
+        </div>
+
+        <!-- RESULT -->
+        <div class="result" id="result">
+            <div class="result-title">CRACK DETECTION</div>
+            <div class="prediction" id="crackDetection">-</div>
+            <div class="confidence" id="crackConfidence">-</div>
+            <div id="yoloTypeResult">
+                <div class="result-title">TYPE</div>
+                <div class="prediction" id="crackType">-</div>
+            </div>
+
+            <div class="result-title">DEFECT CLASSIFICATION</div>
+            <div class="prediction" id="prediction">-</div>
+            <div class="confidence" id="confidence">-</div>
+
+            <div class="result-title">CLASS PROBABILITIES</div>
+            <div id="probabilities"></div>
+
+            <div class="result-title">ANOMALY SCORE</div>
+            <div class="anomaly" id="anomaly">-</div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+let selectedImage = null;
+let cameraStream = null;
+
+function updateMethods() {
+    const model = document.getElementById("model").value;
+    const method = document.getElementById("method");
+
+    method.innerHTML = "";
+
+    if (model === "efficientnet") {
+        method.innerHTML = `
+            <option value="rgb">Original RGB</option>
+            <option value="grayscale">Grayscale</option>
+            <option value="clahe">CLAHE</option>
+            <option value="edge">Edge Detection</option>
+        `;
+    } else {
+        method.innerHTML = `
+            <option value="detection">Object Detection</option>
+        `;
+    }
+}
+
+// ============================================================
+// UPLOAD IMAGE
+// ============================================================
+document.getElementById("imageInput").addEventListener("change", function(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    selectedImage = file;
+    const url = URL.createObjectURL(file);
+    showPreview(url);
+    stopCamera();
+});
+
+// ============================================================
+// SHOW PREVIEW
+// ============================================================
+function showPreview(url) {
+    const image = document.getElementById("previewImage");
+    const placeholder = document.getElementById("placeholder");
+    const camera = document.getElementById("cameraContainer");
+
+    image.onload = function() {
+        clearCrackBoundary();
+    };
+
+    image.src = url;
+    image.style.display = "block";
+    placeholder.style.display = "none";
+    camera.style.display = "none";
+}
+
+function clearCrackBoundary() {
+    const canvas = document.getElementById("overlayCanvas");
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+function drawCrackBoundary(detections = []) {
+    const image = document.getElementById("previewImage");
+    const canvas = document.getElementById("overlayCanvas");
+    const ctx = canvas.getContext("2d");
+
+    if (!image || !image.src || !image.complete || detections.length === 0) {
+        clearCrackBoundary();
+        return;
+    }
+
+    const preview = image.closest(".preview");
+    const previewRect = preview.getBoundingClientRect();
+    const imageRect = image.getBoundingClientRect();
+    const imgWidth = image.naturalWidth;
+    const imgHeight = image.naturalHeight;
+
+    const imageRatio = imgWidth / imgHeight;
+    const elementRatio = imageRect.width / imageRect.height;
+    const displayWidth = elementRatio > imageRatio
+        ? imageRect.height * imageRatio
+        : imageRect.width;
+    const displayHeight = elementRatio > imageRatio
+        ? imageRect.height
+        : imageRect.width / imageRatio;
+    const offsetX = imageRect.left - previewRect.left
+        + (imageRect.width - displayWidth) / 2;
+    const offsetY = imageRect.top - previewRect.top
+        + (imageRect.height - displayHeight) / 2;
+
+    canvas.width = preview.clientWidth;
+    canvas.height = preview.clientHeight;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    detections.forEach((detection) => {
+        const box = detection.box;
+
+        if (!box) return;
+
+        const x1 = Number(box.x1);
+        const y1 = Number(box.y1);
+        const x2 = Number(box.x2);
+        const y2 = Number(box.y2);
+
+        const left = offsetX + (x1 / imgWidth) * displayWidth;
+        const top = offsetY + (y1 / imgHeight) * displayHeight;
+        const width = ((x2 - x1) / imgWidth) * displayWidth;
+        const height = ((y2 - y1) / imgHeight) * displayHeight;
+
+        ctx.strokeStyle = "#ff3b30";
+        ctx.lineWidth = 4;
+        ctx.fillStyle = "rgba(255, 59, 48, 0.10)";
+
+        ctx.fillRect(left, top, width, height);
+        ctx.strokeRect(left, top, width, height);
+
+        const label = detection.label || "DEFECT";
+        const confidence = detection.confidence != null
+            ? ` ${detection.confidence}%`
+            : "";
+
+        ctx.font = "bold 14px Arial";
+
+        const text = label + confidence;
+        const textWidth = ctx.measureText(text).width;
+
+        ctx.fillStyle = "#ff3b30";
+        ctx.fillRect(
+            left,
+            Math.max(0, top - 22),
+            textWidth + 10,
+            22
+        );
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(
+            text,
+            left + 5,
+            Math.max(15, top - 6)
+        );
+    });
+}
+
+// ============================================================
+// CAMERA
+// ============================================================
+async function startCamera() {
+    try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment" },
+            audio: false
+        });
+
+        const video = document.getElementById("video");
+        const camera = document.getElementById("cameraContainer");
+        const image = document.getElementById("previewImage");
+        const placeholder = document.getElementById("placeholder");
+
+        video.srcObject = cameraStream;
+        camera.style.display = "block";
+        image.style.display = "none";
+        placeholder.style.display = "none";
+    } catch (error) {
+        alert("Unable to access camera: " + error.message);
+    }
+}
+
+// ============================================================
+// CAPTURE IMAGE
+// ============================================================
+function captureImage() {
+    if (!cameraStream) {
+        alert("Start the camera first.");
+        return;
+    }
+
+    const video = document.getElementById("video");
+    const canvas = document.createElement("canvas");
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    const context = canvas.getContext("2d");
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    canvas.toBlob(function(blob) {
+        selectedImage = new File([blob], "camera_capture.jpg", { type: "image/jpeg" });
+        showPreview(canvas.toDataURL("image/jpeg"));
+        stopCamera();
+    }, "image/jpeg", 0.95);
+}
+
+// ============================================================
+// STOP CAMERA
+// ============================================================
+function stopCamera() {
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+    }
+}
+
+// ============================================================
+// PREDICT
+// ============================================================
+async function predictImage() {
+    if (!selectedImage) {
+        alert("Please upload or capture an image first.");
+        return;
+    }
+
+    const loading = document.getElementById("loading");
+    const result = document.getElementById("result");
+
+    loading.style.display = "block";
+    result.style.display = "none";
+
+    const formData = new FormData();
+    formData.append("image", selectedImage);
+    formData.append("model", document.getElementById("model").value);
+    formData.append("method", document.getElementById("method").value);
+
+    try {
+        const response = await fetch("http://127.0.0.1:5000/predict", {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Prediction failed");
+        }
+
+        displayResult(data);
+
+        if (data && data.crack_detection && data.crack_detection.available) {
+            const detections = Array.isArray(data.crack_detection.detections)
+                ? data.crack_detection.detections
+                : [];
+            drawCrackBoundary(detections);
+        } else {
+            clearCrackBoundary();
+        }
+    } catch (error) {
+        alert("Error: " + error.message);
+    } finally {
+        loading.style.display = "none";
+    }
+}
+
+// ============================================================
+// DISPLAY RESULT
+// ============================================================
+function displayResult(data) {
+    const result = document.getElementById("result");
+
+    const crackDetection = data.crack_detection || {};
+    const classification = data.classification || {};
+    const anomaly = data.anomaly || {};
+    const probabilities = classification.probabilities || {};
+
+    const classificationLabels = {
+        "3A": "No Defect",
+        "3B": "Minor Defects",
+        "4": "Minor Defect",
+        "5": "Major Defect"
+    };
+    const rawClassificationPrediction = classification.prediction || "";
+    const classificationPrediction = classificationLabels[rawClassificationPrediction]
+        || rawClassificationPrediction;
+    const classificationConfidence = classification.confidence;
+    const isYolo = data.model && data.model.id === "yolo";
+    const isEfficientNet = data.model && data.model.id === "efficientnet";
+    const rawCrackType = crackDetection.label || "Unavailable";
+    const crackType = rawCrackType.charAt(0).toUpperCase() + rawCrackType.slice(1);
+    const yoloDetections = Array.isArray(crackDetection.detections)
+        ? crackDetection.detections
+        : [];
+    const hasYoloDetections = crackDetection.detected === true
+        || crackDetection.available === true
+        || yoloDetections.length > 0;
+    const crackLabel = isEfficientNet
+        ? classificationPrediction
+        : hasYoloDetections
+            ? "Defect"
+            : "No Defect";
+    const crackConfidence = crackDetection.confidence ?? 0;
+    const anomalyScore = anomaly.score ?? 0;
+    const anomalyLevel = anomaly.level || "Unavailable";
+    const anomalyMessage = anomaly.message || "No precomputed anomaly score for this image.";
+    document.getElementById("crackDetection").textContent = crackLabel;
+    document.getElementById("crackType").textContent = crackType;
+    document.getElementById("yoloTypeResult").style.display = isYolo ? "" : "none";
+    document.getElementById("crackConfidence").style.display = "none";
+
+    document.getElementById("prediction").textContent = classificationPrediction;
+    document.getElementById("confidence").style.display = isEfficientNet ? "" : "none";
+    document.getElementById("confidence").textContent = isEfficientNet && classificationConfidence != null
+        ? "Confidence: " + classificationConfidence + "%"
+        : "";
+
+    const probabilityContainer = document.getElementById("probabilities");
+    probabilityContainer.innerHTML = "";
+
+    for (const [className, probability] of Object.entries(probabilities)) {
+        const container = document.createElement("div");
+        container.className = "probability";
+
+        container.innerHTML = `
+            <div class="probability-header">
+                <span>${className}</span>
+                <span>${probability}%</span>
+            </div>
+            <div class="bar">
+                <div class="bar-fill" style="width:${probability}%"></div>
+            </div>
+        `;
+
+        probabilityContainer.appendChild(container);
+    }
+
+    if (anomaly.available) {
+        document.getElementById("anomaly").textContent = "Score: " + anomalyScore + " | " + anomalyLevel;
+    } else {
+        document.getElementById("anomaly").textContent = "Unavailable | " + anomalyMessage;
+    }
+
+    result.style.display = "block";
+}
+</script>
+
+</body>
+</html>

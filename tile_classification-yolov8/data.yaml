@@ -1,0 +1,22 @@
+train: train/images
+val: valid/images
+test: test/images
+
+nc: 5
+
+names:
+  - crack
+  - edgecrack_major
+  - edgecrack_minor
+  - minor_cracks
+  - minorcrack
+nc: 5
+roboflow:
+  license: CC BY 4.0
+  project: tile_classification
+  url: https://universe.roboflow.com/srutilaya-rajaraman/tile_classification/dataset/1
+  version: 1
+  workspace: srutilaya-rajaraman
+test: ../test/images
+train: ../train/images
+val: ../valid/images
